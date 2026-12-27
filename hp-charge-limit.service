@@ -1,0 +1,13 @@
+[Unit]
+Description=HP battery charge limiter (AC: stop >=80%, resume <=75%)
+After=systemd-modules-load.service
+Wants=systemd-modules-load.service
+
+[Service]
+Type=simple
+ExecStart=/usr/local/sbin/hp-charge-limit.sh
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
