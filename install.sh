@@ -3,9 +3,9 @@
 #
 # Installs a small root daemon that uses HP's own firmware methods
 # \_SB.WMID.GBCO (read charge mode) and \_SB.WMID.SBCO (set charge mode)
-# via the acpi_call kernel module, and applies an 80%/75% policy on AC power:
+# via the acpi_call kernel module, and applies an 80%/60% policy on AC power:
 #   >=80% -> inhibit charge (SBCO 0x0500)
-#   <=75% -> resume charge  (SBCO 0x0000)
+#   <=60% -> resume charge  (SBCO 0x0000)
 #
 # Tested only on: HP Laptop 15-da1065nt (15-da1xxx, DMI board 8533).
 # Other boards are refused unless HP_CHARGE_LIMIT_FORCE=1 is set.
@@ -72,7 +72,7 @@ cat > /usr/local/sbin/hp-charge-limit.sh <<'EOS'
 #
 # Policy (AC power only):
 #   capacity >= 80%  -> SBCO 0x0500  (inhibit charge, GBCO mode 0x04)
-#   capacity <= 75%  -> SBCO 0x0000  (clear inhibit, normal charging)
+#   capacity <= 60%  -> SBCO 0x0000  (clear inhibit, normal charging)
 # Between the thresholds the current mode is left untouched (hysteresis).
 #
 # Communication uses the acpi_call kernel module: writing a method call to
@@ -81,7 +81,7 @@ cat > /usr/local/sbin/hp-charge-limit.sh <<'EOS'
 # charge_control_end_threshold: it only works while Linux is running.
 
 STOP=80
-START=75
+START=60
 INTERVAL=10
 CALL=/proc/acpi/call
 
@@ -159,7 +159,7 @@ chmod 0755 /usr/local/sbin/hp-charge-limit.sh
 
 cat > /etc/systemd/system/hp-charge-limit.service <<'EOS'
 [Unit]
-Description=HP battery charge limiter (AC: stop >=80%, resume <=75%)
+Description=HP battery charge limiter (AC: stop >=80%, resume <=60%)
 After=systemd-modules-load.service
 Wants=systemd-modules-load.service
 
@@ -177,11 +177,14 @@ EOS
 printf 'acpi_call\n' > /etc/modules-load.d/acpi-call.conf
 
 systemctl daemon-reload </dev/null
-systemctl enable --now hp-charge-limit.service </dev/null >/dev/null 2>&1 \
-    || die "service enable/start failed; check: systemctl status hp-charge-limit"
+systemctl enable hp-charge-limit.service </dev/null >/dev/null 2>&1 \
+    || die "service enable failed; check: systemctl status hp-charge-limit"
+# restart (not just enable --now) so an already-running old daemon picks up new thresholds
+systemctl restart hp-charge-limit.service </dev/null >/dev/null 2>&1 \
+    || die "service start failed; check: systemctl status hp-charge-limit"
 
 log "installed and started: $(systemctl is-active hp-charge-limit.service </dev/null)"
-log "Policy: on AC, inhibit at >=${STOP:-80}%, resume at <=75% (daemon polls every 10s)."
+log "Policy: on AC, inhibit at >=${STOP:-80}%, resume at <=60% (daemon polls every 10s)."
 log "Verify:  cat /sys/class/power_supply/BAT*/status   (expect 'Not charging' when >=80% on AC)"
 log "Logs:    journalctl -u hp-charge-limit.service -f"
 log "Uninstall: curl -fsSL https://raw.githubusercontent.com/selahaddinFurkanYildirim/hp-15da1065nt-charge-limit/main/uninstall.sh | sudo bash"

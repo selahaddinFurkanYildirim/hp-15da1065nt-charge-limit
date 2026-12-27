@@ -4,7 +4,7 @@
 #
 # Policy (AC power only):
 #   capacity >= 80%  -> SBCO 0x0500  (inhibit charge, GBCO mode 0x04)
-#   capacity <= 75%  -> SBCO 0x0000  (clear inhibit, normal charging)
+#   capacity <= 60%  -> SBCO 0x0000  (clear inhibit, normal charging)
 # Between the thresholds the current mode is left untouched (hysteresis).
 #
 # Communication uses the acpi_call kernel module: writing a method call to
@@ -13,7 +13,7 @@
 # charge_control_end_threshold: it only works while Linux is running.
 
 STOP=80
-START=75
+START=60
 INTERVAL=10
 CALL=/proc/acpi/call
 

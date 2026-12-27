@@ -15,7 +15,7 @@ Bu repo, o metotları [`acpi_call`](https://github.com/mkottman/acpi_call) üzer
 küçük bir root daemon kurar. Politika (sadece AC bağlıyken):
 
 - kapasite **≥ %80** → `SBCO(0x0500)` inhibit
-- kapasite **≤ %75** → `SBCO(0x0000)` şarja devam
+- kapasite **≤ %60** → `SBCO(0x0000)` şarja devam
 - arası → dokunma (hysteresis)
 
 Daemon 10 saniyede bir yoklar, systemd servisi olarak çalışır ve reboot sonrası
@@ -67,7 +67,7 @@ Servisi durdurur, dosyaları siler ve `SBCO(0)` ile inhibiti kaldırıp normal �
 - **Kapalıyken koruma yok:** Linux çalışmıyorken daemon şarjı sınırlayamaz. EC inhibiti
   kapanışta tutarsa bir süre korur, tutmazsa cihaz kapalıyken %100'e şarj olabilir.
 - **İnhibit = güç adaptörden:** Sistem AC'den beslenir, batarya şarj almaz ve
-  (kapasiteye göre) sabit kalır; %75 altına kendi kendine çok yavaş iner.
+  (kapasiteye göre) sabit kalır; %60 altına kendi kendine çok yavaş iner.
 - Bu resmi olmayan bir araçtır; HP ile bağı yoktur. EC alanlarına yazma, HP'nin kendi
   ACPI metodu üzerinden ve geri alınabilir şekilde yapılır (`SBCO(0)`).
 
@@ -76,7 +76,7 @@ Servisi durdurur, dosyaları siler ve `SBCO(0)` ile inhibiti kaldırıp normal �
 Charge limiter for the HP Laptop 15-da1065nt on Linux. The firmware exposes
 `\_SB.WMID.GBCO`/`SBCO` (SSDT7), but no Linux driver uses them on this board.
 A small systemd daemon polls capacity every 10s and, on AC power, calls
-`SBCO(0x0500)` at ≥80% (inhibit charge) and `SBCO(0)` at ≤75% (resume).
+`SBCO(0x0500)` at ≥80% (inhibit charge) and `SBCO(0)` at ≤60% (resume).
 Install with the `curl | sudo bash` one-liner above; see limitations (Linux must be running).
 
 ## Lisans
