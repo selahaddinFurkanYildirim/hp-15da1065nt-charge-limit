@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Removes hp-charge-limit and clears the firmware inhibit (SBCO 0),
-# so the battery charges normally again. Leaves the acpi-call-dkms
-# package installed (remove it manually if you want: apt remove acpi-call-dkms).
+# so the battery charges normally again. Leaves any acpi_call package
+# installed by the distribution package manager.
 set -uo pipefail
 
 log() { echo "[hp-charge-limit] $*"; }
@@ -18,6 +18,15 @@ rm -f /usr/local/sbin/hp-charge-limit.sh
 rm -f /etc/modules-load.d/acpi-call.conf
 systemctl daemon-reload </dev/null >/dev/null 2>&1 || true
 
+# Remove only a DKMS build created by this installer. Packages installed
+# by pacman or apt are intentionally left in place.
+if [ -f /var/lib/hp-charge-limit/acpi-call-dkms-version ] && command -v dkms >/dev/null 2>&1; then
+    VERSION=$(cat /var/lib/hp-charge-limit/acpi-call-dkms-version)
+    dkms remove acpi_call/"$VERSION" --all >/dev/null 2>&1 || true
+    rm -rf "/usr/src/acpi_call-$VERSION"
+fi
+rm -rf /var/lib/hp-charge-limit
+
 # Clear inhibit-charge so normal charging resumes.
 if [ -e /proc/acpi/call ] || modprobe acpi_call </dev/null >/dev/null 2>&1; then
     if [ -e /proc/acpi/call ]; then
@@ -29,5 +38,9 @@ else
     log "The inhibit may persist until reboot/power cycle on some firmware."
 fi
 
-log "Uninstalled. The acpi-call-dkms package was left installed."
-log "Optional full removal: sudo apt remove acpi-call-dkms"
+log "Uninstalled. The acpi_call package was left installed."
+if command -v apt-get >/dev/null 2>&1; then
+    log "Optional full removal: sudo apt remove acpi-call-dkms"
+elif command -v pacman >/dev/null 2>&1; then
+    log "Optional full removal: sudo pacman -R acpi_call acpi_call-dkms"
+fi

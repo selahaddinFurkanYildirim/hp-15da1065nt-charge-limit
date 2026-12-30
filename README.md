@@ -33,14 +33,18 @@ curl -fsSL https://raw.githubusercontent.com/selahaddinFurkanYildirim/hp-15da106
 Kurulumcu şunları yapar:
 
 1. Cihazın board `8533` olduğunu doğrular (değilse durur; zorlamak için `HP_CHARGE_LIMIT_FORCE=1`).
-2. `acpi-call-dkms` paketini kurar, modülü yükler.
+2. Dağıtım için `acpi_call` modülünü kurar: Debian/Ubuntu'da `acpi-call-dkms`,
+   Arch Linux'ta uygun repodaki paket veya `dkms`/kernel headers ile kaynak derleme,
+   ardından modülü yükler.
 3. `GBCO`'yu **read-only** yoklar; mantıklı cevap (mod ≤ 6) gelmezse hiçbir şey kurmadan çıkar.
 4. Daemon'ı `/usr/local/sbin/hp-charge-limit.sh`, servisi
    `/etc/systemd/system/hp-charge-limit.service`, boot yüklemesini
    `/etc/modules-load.d/acpi-call.conf` altına kurar ve servisi enabled başlatır.
 
-Gereksinimler: Debian/Ubuntu türevi, systemd, apt, DKMS. Secure Boot açıksa DKMS
-modülünün MOK kaydı gerekebilir; modül yüklenemezse kurulumcu durur ve hiçbir şey kurmaz.
+Gereksinimler: Debian/Ubuntu veya Arch Linux, systemd. Arch'ta kaynak derleme yolu
+`base-devel`, `dkms`, `git` ve çalışan çekirdeğe uygun headers paketini kurar.
+Secure Boot açıksa DKMS modülünün MOK kaydı gerekebilir; modül yüklenemezse
+kurulumcu hiçbir şey kurmadan durur.
 
 ## Doğrulama
 
@@ -58,7 +62,8 @@ curl -fsSL https://raw.githubusercontent.com/selahaddinFurkanYildirim/hp-15da106
 ```
 
 Servisi durdurur, dosyaları siler ve `SBCO(0)` ile inhibiti kaldırıp normal şarja döner.
-`acpi-call-dkms` paketi yerinde kalır (istersen `sudo apt remove acpi-call-dkms`).
+`acpi_call` paketi yerinde kalır. Debian/Ubuntu'da isteğe bağlı olarak
+`sudo apt remove acpi-call-dkms` komutuyla kaldırabilirsiniz.
 
 ## Bilinen sınırlar
 

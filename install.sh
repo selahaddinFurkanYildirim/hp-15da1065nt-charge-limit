@@ -15,7 +15,7 @@
 # Usage:
 #   curl -fsSL https://raw.githubusercontent.com/selahaddinFurkanYildirim/hp-15da1065nt-charge-limit/main/install.sh | sudo bash
 set -euo pipefail
-export DEBIAN_FRONTEND=noninteractive
+export DEBIAN_FRONTEND="${DEBIAN_FRONTEND:-noninteractive}"
 
 EXPECTED_BOARD="8533"
 FORCE="${HP_CHARGE_LIMIT_FORCE:-0}"
@@ -25,7 +25,6 @@ log() { echo "[hp-charge-limit] $*"; }
 die() { echo "[hp-charge-limit] ERROR: $*" >&2; exit 1; }
 
 [ "$(id -u)" -eq 0 ] || die "run as root: curl -fsSL <install.sh URL> | sudo bash"
-command -v apt-get >/dev/null 2>&1 || die "apt-get not found; this installer targets Debian/Ubuntu-like systems"
 command -v systemctl >/dev/null 2>&1 || die "systemctl not found; a systemd system is required"
 
 # --- Hardware gates ---------------------------------------------------------
@@ -44,9 +43,54 @@ done
 log "battery: ${BAT##*/} capacity=$(cat "$BAT/capacity" 2>/dev/null)"
 
 # --- acpi_call module -------------------------------------------------------
-if ! dpkg -s acpi-call-dkms >/dev/null 2>&1; then
-    log "installing acpi-call-dkms ..."
-    apt-get install -y acpi-call-dkms </dev/null
+if command -v pacman >/dev/null 2>&1; then
+    log "detected Arch Linux (pacman)"
+
+    if pacman -Q acpi_call-dkms >/dev/null 2>&1 || pacman -Q acpi_call >/dev/null 2>&1; then
+        log "acpi_call package already installed"
+    elif pacman -Si acpi_call-dkms >/dev/null 2>&1; then
+        pacman -S --needed --noconfirm acpi_call-dkms
+    elif pacman -Si acpi_call >/dev/null 2>&1; then
+        pacman -S --needed --noconfirm acpi_call
+    else
+        log "no acpi_call package in configured repositories; building acpi_call with DKMS"
+        pacman -S --needed --noconfirm dkms base-devel git
+
+        KERNEL=$(uname -r)
+        case "$KERNEL" in
+            *-zen*) HEADERS=linux-zen-headers ;;
+            *-lts*) HEADERS=linux-lts-headers ;;
+            *-rt*) HEADERS=linux-rt-headers ;;
+            *-hardened*) HEADERS=linux-hardened-headers ;;
+            *) HEADERS=linux-headers ;;
+        esac
+        pacman -S --needed --noconfirm "$HEADERS"
+
+        ACPI_CALL_VERSION=1.2.2
+        ACPI_CALL_SRC=/usr/src/acpi_call-$ACPI_CALL_VERSION
+        rm -rf "$ACPI_CALL_SRC"
+        git clone --depth 1 https://github.com/mkottman/acpi_call.git "$ACPI_CALL_SRC"
+        cat > "$ACPI_CALL_SRC/dkms.conf" <<'DKMS'
+PACKAGE_NAME="acpi_call"
+PACKAGE_VERSION="1.2.2"
+BUILT_MODULE_NAME[0]="acpi_call"
+DEST_MODULE_LOCATION[0]="/kernel/drivers/acpi"
+AUTOINSTALL="yes"
+DKMS
+        dkms add -m acpi_call -v "$ACPI_CALL_VERSION"
+        dkms build -m acpi_call -v "$ACPI_CALL_VERSION"
+        dkms install -m acpi_call -v "$ACPI_CALL_VERSION"
+        mkdir -p /var/lib/hp-charge-limit
+        printf '%s\n' "$ACPI_CALL_VERSION" > /var/lib/hp-charge-limit/acpi-call-dkms-version
+    fi
+elif command -v apt-get >/dev/null 2>&1; then
+    log "detected Debian/Ubuntu (apt)"
+    if ! dpkg -s acpi-call-dkms >/dev/null 2>&1; then
+        log "installing acpi-call-dkms ..."
+        apt-get install -y acpi-call-dkms </dev/null
+    fi
+else
+    die "unsupported package manager: neither pacman nor apt-get found"
 fi
 
 modprobe acpi_call </dev/null >/dev/null 2>&1 \
